@@ -1767,12 +1767,12 @@ def customiseScoutingPuppiCalibrationNano(process, pName="NANO", variants=None, 
     invocations are unaffected.
 
     sortPrimaryVertices: overrides production's SCOUTING_SORT_PRIMARY_VERTICES
-    (True since 2026-10-30) for this process. Off by default, so the
-    production CHS/PUPPI chain and the baseline variants here stay on the
-    online vertex order, as in the v20/v21 calibration productions, and the
-    re-sorted vertices come from the *SortedPV variants. (With it on, the
-    non-SortedPV PUPPI variants would run on production's re-sorted candidate
-    association but take online vertex 0 everywhere else.)
+    (True since 2026-10-30) for this process. With it on, the re-sorted
+    collection is offlineSlimmedPrimaryVertices itself, so the production
+    CHS/PUPPI chain and every variant here run on it (the *SortedPV variants
+    would then re-sort sorted vertices). Off by default: everything on the
+    online vertex order, as in the v20-v22 calibration productions, with the
+    re-sorted vertices only in the *SortedPV variants.
     """
     from PhysicsTools.NanoAOD.custom_run3scouting_cff import customiseScoutingNano
     import PhysicsTools.PatFromScouting.scoutingToMiniAODDerivedCollections_cff as derived

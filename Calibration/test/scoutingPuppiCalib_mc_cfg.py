@@ -57,9 +57,9 @@ options.register('addSortedPV', False, VarParsing.VarParsing.multiplicity.single
                   VarParsing.VarParsing.varType.bool, 'add the re-sorted primary vertex variants to DEFAULT_VARIANTS')
 # Production's re-sorted primary vertices (SCOUTING_SORT_PRIMARY_VERTICES in
 # scoutingToMiniAODDerivedCollections_cff.py, on since 2026-10-30) for the
-# production CHS/PUPPI chain here. Off by default: the calibration keeps
-# that chain and the baseline variants on the online vertex order and gets
-# the re-sorted vertices from the *SortedPV variants (addSortedPV) -- see
+# whole process, i.e. the production CHS/PUPPI chain and all variants (v23 on).
+# Off by default: everything on the online vertex order, with the re-sorted
+# vertices only in the *SortedPV variants (addSortedPV, v20-v22) -- see
 # customiseScoutingPuppiCalibrationNano's sortPrimaryVertices.
 options.register('sortPrimaryVertices', False, VarParsing.VarParsing.multiplicity.singleton,
                   VarParsing.VarParsing.varType.bool, 'run the production CHS/PUPPI chain on re-sorted vertices (production default since 2026-10-30)')

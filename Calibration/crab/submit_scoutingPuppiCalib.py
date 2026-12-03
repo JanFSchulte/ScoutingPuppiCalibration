@@ -480,9 +480,31 @@ TOTAL_UNITS = 40  # -> up to UNITS_PER_JOB*TOTAL_UNITS files processed per sampl
 # referenceVariant -> ptMax4 (production tune again). The calibration
 # config keeps the online vertex order for its baseline chain
 # (sortPrimaryVertices=False default), so production = the *SortedPV twins.
-VERSION = 'v22'
+# v23 (2026-12-03): the PUPPI recalibration studies after the bug fixes of
+# 2026-12-02/03, submitted from CMSSW_17_1_0_pre1 (cmssw derivedScoutingv2,
+# this repository at the same date). Changes affecting the PUPPI jets/MET:
+#  - PU-tier rescue: the margin is now dzSig(vertex 0) - dzSig(associated
+#    vertex) (was runner-up - nearest over all vertices, which also rescued
+#    tracks ambiguous between two pileup vertices; MC: rescued fraction of the
+#    non-vertex-0 candidates 64% -> 47%), and the SV leg matches again
+#  - unassociated charged candidates: PtMaxChargedUnassociated (4 GeV), no
+#    longer through PtMaxCharged
+#  - candidate producer: one dz scan, unassociated without a usable dz
+#    uncertainty, track matching before the CHS drop, correct lepton charge
+#  - re-sorted vertices: the sorted collection is now offlineSlimmedPrimaryVertices
+#    itself, so with sortPrimaryVertices=True every module, including all
+#    variants here, runs on it
+#  - reference jets: MC AK4 against OfflinePuppiJet (slimmedJetsPuppi); JEC rho
+#    and data-counting fixes in the analysis
+# Run with sortPrimaryVertices=True and without the sorted-PV twins: "ptMax4"
+# is now exactly the production chain (same PUPPI module configuration as
+# production's scoutingPuppi), "nominal" the stock baseline on the same
+# vertices. finalEtaCalibratedPUTierRescue and ptMax4Slope03 are dropped. Purpose:
+# re-derive the tune (MedEtaSF, L1 rho scale 0.67, margin cap 5) with the
+# fixed rescue margin, and regenerate the MC AK4 curves and data tables.
+VERSION = 'v23'
 SUBMIT_ONLY = None  # all 7 samples
-PYCFGPARAMS = ['referenceVariant=ptMax4', 'offlineProcessName=PAT', 'addSortedPV=True']
+PYCFGPARAMS = ['referenceVariant=ptMax4', 'offlineProcessName=PAT', 'sortPrimaryVertices=True']
 SITE_WHITELIST = ['T2_CH_CERN', 'T2_US_Purdue', 'T2_US_MIT', 'T2_US_UCSD', 'T2_US_Vanderbilt',
                   'T2_EE_Estonia', 'T2_FR_GRIF', 'T2_ES_IFCA']
 
