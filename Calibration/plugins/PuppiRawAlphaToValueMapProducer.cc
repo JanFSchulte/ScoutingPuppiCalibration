@@ -170,19 +170,21 @@ void PuppiRawAlphaToValueMapProducer::produce(edm::Event& iEvent, const edm::Eve
 void PuppiRawAlphaToValueMapProducer::fillDescriptions(edm::ConfigurationDescriptions& descriptions) {
   edm::ParameterSetDescription desc;
   desc.add<edm::InputTag>("candidates")
-      ->setComment("The same candidate collection/instance the source PuppiProducer ran over "
-                   "(candName), e.g. packedPFCandidates:recoCands -- ValueMap order must match.");
+      ->setComment(
+          "The same candidate collection/instance the source PuppiProducer ran over "
+          "(candName), e.g. packedPFCandidates:recoCands -- ValueMap order must match.");
   desc.add<edm::InputTag>("rawAlphas")->setComment("PuppiProducer's <module>:PuppiRawAlphas output.");
   desc.add<edm::InputTag>("alphasMed")->setComment("PuppiProducer's <module>:PuppiAlphasMed output.");
   desc.add<edm::InputTag>("alphasRms")->setComment("PuppiProducer's <module>:PuppiAlphasRms output.");
   desc.add<std::vector<double>>("etaBoundaries", {2.5})
-      ->setComment("Ascending |eta| upper edges of every PuppiRawAlphas block but the last -- "
-                   "each candidate's own |eta| picks its block from these (that product only, see "
-                   "class doc comment; alphaMed/alphaRms are always per-candidate already). Default "
-                   "{2.5} gives 2 blocks (0: |eta|<2.5 'central', 1: |eta|>=2.5 'forward'), matching "
-                   "Puppi_cff.py's production 'algos' VPSet (algos[0]=central, algos[1]=forward -- "
-                   "the forward entry internally covers both its 2.5-3.0 and 3.0-10.0 sub-bins with "
-                   "one PuppiAlgo object/raw-alpha block, since they share cone/rmsPtMin).");
+      ->setComment(
+          "Ascending |eta| upper edges of every PuppiRawAlphas block but the last -- "
+          "each candidate's own |eta| picks its block from these (that product only, see "
+          "class doc comment; alphaMed/alphaRms are always per-candidate already). Default "
+          "{2.5} gives 2 blocks (0: |eta|<2.5 'central', 1: |eta|>=2.5 'forward'), matching "
+          "Puppi_cff.py's production 'algos' VPSet (algos[0]=central, algos[1]=forward -- "
+          "the forward entry internally covers both its 2.5-3.0 and 3.0-10.0 sub-bins with "
+          "one PuppiAlgo object/raw-alpha block, since they share cone/rmsPtMin).");
   descriptions.addWithDefaultLabel(desc);
 }
 
