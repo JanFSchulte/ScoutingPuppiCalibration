@@ -1,0 +1,8 @@
+# outputs of the calibration jobs and analysis
+Calibration/results/
+Calibration/crab/crab_projects/
+Calibration/analysis/results/
+# grid proxy copied there by slurm/submit_calib.sh
+Calibration/.scratch/
+__pycache__/
+*.pyc
