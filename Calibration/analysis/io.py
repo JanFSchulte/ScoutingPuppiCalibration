@@ -134,7 +134,7 @@ def load_candidates(files, variant_names, step_size="100 MB", prefix="ScoutingPu
     callers needing them must check (see puppi_recompute.
     pu_tier_rescue_weight_sv_or_margin). NOTE: svIdx is NOT among these
     -- it's wired only onto the base ScoutingPuppiCalibCand table (see
-    _addCandidateSVAssociation), so callers loading a different prefix (e.g.
+    _svAssociation), so callers loading a different prefix (e.g.
     the trackMatched table) must join it in separately, positionally, using
     the established index-alignment fact between these sibling candidate
     collections (puppi_refit.attach_sv_idx does this with checks).

@@ -174,18 +174,8 @@ def _addSortedPrimaryVertices(process, pName, params):
         vertices = cms.InputTag(vtxMod, "", pName),
         dzReferenceVertices = cms.InputTag("offlineSlimmedPrimaryVertices", "", pName),
     ))
-    # SV daughters for the PU-tier rescue, with flight distances from the
-    # re-sorted vertex 0 (the generic per-candSrcMod instance in
-    # customiseForScoutingPuppiCalibration would use the online one)
-    svAssocMod = "scoutingPuppiCalibSVAssoc" + candMod[len("packedPFCandidates"):]
-    setattr(process, svAssocMod, cms.EDProducer("ScoutingCandidateSVAssociationProducer",
-        candidates = cms.InputTag(candMod, "recoCands", pName),
-        svDaughterCandidates = cms.InputTag("packedPFCandidates", "recoCands", pName),
-        secondaryVertices = cms.InputTag("inclusiveCandidateSecondaryVertices", "", pName),
-        primaryVertices = cms.InputTag(vtxMod, "", pName),
-        dlenMin = cms.double(0.0),
-        dlenSigMin = cms.double(3.0),
-    ))
+    # SV daughters for the PU-tier rescue, with flight distances from the re-sorted vertex 0
+    _svAssociation(process, pName, candMod, primaryVertices=vtxMod)
     tblMod = "scoutingPV%sTable" % suffix
     setattr(process, tblMod, cms.EDProducer("GlobalVariablesTableProducer",
         name = cms.string("ScoutingPV%s" % suffix),
@@ -203,7 +193,7 @@ def _addSortedPrimaryVertices(process, pName, params):
                                       doc="score of the online vertex 0 [GeV^2]", precision=10),
         ),
     ))
-    tasks = [getattr(process, vtxMod), getattr(process, candMod), getattr(process, svAssocMod), getattr(process, tblMod)]
+    tasks = [getattr(process, vtxMod), getattr(process, candMod), getattr(process, tblMod)]
     runOnMC = hasattr(process, "NANOEDMAODSIMoutput") or hasattr(process, "NANOAODSIMoutput")
     if runOnMC and not hasattr(process, "genVertexTable"):
         from PhysicsTools.NanoAOD.genVertex_cff import genVertexTable
@@ -469,48 +459,10 @@ def customiseForScoutingPuppiCalibration(process, pName, variants=None, referenc
             # to a PU vertex (PuppiProducer.cc, default -1/off).
             PtMaxChargedPUTier = params.get("ptMaxChargedPUTier", -1.),
         )
-        # PU-tier (id==2) rescue (2026-08-25, see "finalEtaCalibratedPUTierRescue"
-        # in variants.py): needs PuppiProducer.cc's new usePUTierRescue option.
-        # puTierRescueDzSigToPV/puTierRescueRunnerUpDzSig are safe to key off
-        # candSrcMod directly -- Run3ScoutingParticleToPackedCandidateProducer
-        # fills those ValueMaps against the SAME OrphanHandle as recoCands
-        # itself (pfHandle, see that plugin's produce()), so they share
-        # candName's exact product id.
-        #
-        # svIdx does NOT: scoutingPuppiCalibSVAssoc (built by
-        # _addCandidateSVAssociation, elsewhere in this function) is filled
-        # against the BASE packedPFCandidates:recoCands product specifically
-        # (its own "candidates" config). That's a *different* edm product
-        # than candSrcMod:recoCands whenever candSrcMod != "packedPFCandidates"
-        # (e.g. packedPFCandidatesTrackMatchedVtxAssoc here) -- same particle
-        # content/ordering (confirmed elsewhere in this file, e.g. the
-        # ScoutingPuppiCalibTrackMatchedVtxAssocCand table's svIdx join), but
-        # edm::ValueMap lookup is by (ProductID, index), not raw index alone,
-        # so reusing the base module's svIdx ValueMap against a
-        # candSrcMod-keyed CandidatePtr throws "no associated value for given
-        # product and index" at runtime (caught by this variant's own local
-        # cmsRun smoke test, 2026-08-25) even though the two collections are
-        # positionally identical. Fix: build a SEPARATE
-        # ScoutingCandidateSVAssociationProducer instance keyed to
-        # candSrcMod:recoCands whenever candSrcMod isn't the plain base
-        # (shared across any variant using that same candSrcMod, built once).
+        # PU-tier (id==2) rescue: needs the SV association of the candidates this PUPPI runs on
+        # (dzSigToPV/dzSigToVertex0 come with those candidates)
         if params.get("usePUTierRescue"):
-            if candSrcMod == "packedPFCandidates":
-                svAssocMod = "scoutingPuppiCalibSVAssoc"  # built later by _addCandidateSVAssociation; keys already match
-            else:
-                svAssocMod = "scoutingPuppiCalibSVAssoc" + candSrcMod[len("packedPFCandidates"):]
-                if not hasattr(process, svAssocMod):
-                    setattr(process, svAssocMod, cms.EDProducer("ScoutingCandidateSVAssociationProducer",
-                        candidates = cms.InputTag(candSrcMod, "recoCands", pName),
-                        svDaughterCandidates = cms.InputTag("packedPFCandidates", "recoCands", pName),
-                        secondaryVertices = cms.InputTag("inclusiveCandidateSecondaryVertices", "", pName),
-                        primaryVertices = cms.InputTag("offlineSlimmedPrimaryVertices", "", pName),
-                        dlenMin = cms.double(0.0),
-                        dlenSigMin = cms.double(3.0),
-                    ))
-                    svAssocTaskMod = svAssocMod + "Task"
-                    setattr(process, svAssocTaskMod, cms.Task(getattr(process, svAssocMod)))
-                    process.scoutingNanoSequence.associate(getattr(process, svAssocTaskMod))
+            svAssocMod = _svAssociation(process, pName, candSrcMod)
             puppiClone.usePUTierRescue = cms.bool(True)
             puppiClone.puTierRescueMarginCap = cms.double(params.get("puTierRescueMarginCap", 5.0))
             puppiClone.puTierRescueSvIdx = cms.InputTag(svAssocMod, "svIdx")
@@ -679,7 +631,7 @@ def customiseForScoutingPuppiCalibration(process, pName, variants=None, referenc
         process.scoutingNanoSequence.associate(process.scoutingPuppiCalibJetMCTask)
         process.scoutingNanoSequence.associate(process.scoutingPuppiCalibMCTableTask)
 
-    _addCandidateSVAssociation(process, pName)
+    _svAssociation(process, pName, "packedPFCandidates")
     _addCandidateTable(process, pName, variants)
     # Collect ALL variants sharing each vtx-association path before building
     # its table (not one setattr(...) call per variant): both
@@ -712,187 +664,28 @@ def customiseForScoutingPuppiCalibration(process, pName, variants=None, referenc
     return process
 
 
-def customiseForScoutingPuppiWeightEmbedding(process, pName, variant="ptMax4",
-                                              candSrcTarget="packedPFCandidates"):
-    """Embed a calibrated PUPPI weight into a clone of process.<candSrcTarget>
-    (the collection whose daughters jet clustering/tagging and SV building
-    ultimately resolve to), WITHOUT touching candidate p4 -- see
-    ScoutingPuppiWeightedPackedCandidateProducer.cc for the mechanism and
-    rationale (avoids the train/inference mismatch the PUPPI-weighted-
-    clustered jet variants above already deliberately avoid, by disabling
-    tagging on themselves -- see customiseForScoutingPuppiCalibration's own
-    docstring).
-
-    candSrcTarget selects which existing pat::PackedCandidateCollection to
-    clone+embed:
-      - "packedPFCandidates" (default): the plain, non-CHS collection that
-        feeds slimmedJets/slimmedJetsAK8/slimmedSecondaryVertices.
-      - "packedPFCandidatesCHS": the CHS-filtered collection that feeds
-        slimmedJetsCHS only. Requires customizeForScoutingAK4ReclusteredJets
-        to already have built process.packedPFCandidatesCHS. Since CHS drops
-        charged candidates assigned to a pileup vertex, its recoCands is a
-        genuine subset/reordering of the PUPPI-variant candidate source
-        (candSrcMod below) -- ScoutingPuppiWeightedPackedCandidateProducer
-        matches candidates between the two by physical-particle identity
-        (origIdx), not positional index, specifically so this case works.
-    Each target produces its own output module (packedPFCandidatesPuppiWeighted
-    or packedPFCandidatesCHSPuppiWeighted) and redirects only the jet/SV
-    collection(s) actually built from that target.
-
-    Unlike customiseForScoutingPuppiCalibration, this does NOT build any
-    NanoAOD tables/Tasks on process.scoutingNanoSequence -- it targets plain
-    EDM production configs (e.g. DeepNtuplizer_Scouting.py) that never build
-    that sequence at all. Only the minimum needed to compute one
-    PuppiProducer instance's weight ValueMap is built here: the vertex-
-    association-variant packedPFCandidates clone (if not already present)
-    and the PuppiProducer itself, following the exact same recipe
-    customiseForScoutingPuppiCalibration uses for the same variant name (so
-    calling both for the same variant in the same process is safe/idempotent
-    -- each only builds what's missing).
-
-    Requires process.packedPFCandidates, process.offlineSlimmedPrimaryVertices
-    and process.scoutingTracks to already exist (i.e. call after
-    scoutingToMiniAOD_cff has been loaded), and should run after the AK4/AK8
-    reclustering + SV customizations so process.slimmedJets/.slimmedJetsAK8/
-    .slimmedJetsCHS/.slimmedSecondaryVertices exist to redirect. The relevant
-    collection's packedPFCandidates parameter is repointed at the new
-    weight-embedded collection, so every downstream jet/SV daughter resolves
-    to it.
-    """
-    from CommonTools.PileupAlgos.Puppi_cff import puppi as _stockPuppi
-
-    if variant not in DEFAULT_VARIANTS:
-        raise ValueError("Unknown PUPPI variant %r (known: %s)" % (variant, ", ".join(DEFAULT_VARIANTS)))
-    params = DEFAULT_VARIANTS[variant]
-
-    if candSrcTarget not in ("packedPFCandidates", "packedPFCandidatesCHS"):
-        raise ValueError("Unknown candSrcTarget %r (expected packedPFCandidates or packedPFCandidatesCHS)"
-                          % candSrcTarget)
-    if candSrcTarget == "packedPFCandidatesCHS" and not hasattr(process, "packedPFCandidatesCHS"):
-        raise RuntimeError("customiseForScoutingPuppiWeightEmbedding(candSrcTarget='packedPFCandidatesCHS') "
-                            "requires process.packedPFCandidatesCHS -- call after "
-                            "customizeForScoutingAK4ReclusteredJets")
-
-    if params.get("trackMatchedVertexAssociation"):
-        candSrcMod = "packedPFCandidatesTrackMatchedVtxAssoc"
-    elif params.get("improvedVertexAssociation"):
-        candSrcMod = "packedPFCandidatesImprovedVtxAssoc"
-    else:
-        candSrcMod = "packedPFCandidates"
-
-    if candSrcMod != "packedPFCandidates" and not hasattr(process, candSrcMod):
-        setattr(process, candSrcMod, process.packedPFCandidates.clone(
-            useImprovedVertexAssociation = cms.bool(True),
-            useTrackMatchedVertexAssociation = cms.bool(params.get("trackMatchedVertexAssociation", False)),
-        ))
-
-    vcap = variant[0].upper() + variant[1:]
-    puppiMod = "scoutingPuppi%s" % vcap
-    if not hasattr(process, puppiMod):
-        # Same recipe as the per-variant PuppiProducer block in
-        # customiseForScoutingPuppiCalibration -- see that function's
-        # comments for the rationale behind each parameter.
-        puppiClone = _stockPuppi.clone(
-            candName = cms.InputTag(candSrcMod, "recoCands", pName),
-            vertexName = cms.InputTag("offlineSlimmedPrimaryVertices", "", pName),
-            useVertexAssociation = params.get("useVertexAssociation", True),
-            UseFromPVLooseTight = params.get("useFromPVLooseTight", False),
-            vertexAssociation = cms.InputTag(candSrcMod, "vtxass", pName),
-            clonePackedCands = False,
-            puppiDiagnostics = False,
-            PtMaxCharged = params.get("ptMaxCharged", -1.),
-            PtMaxChargedUnassociated = params.get("ptMaxCharged", -1.),
+def _svAssociation(process, pName, candSrcMod, primaryVertices="offlineSlimmedPrimaryVertices"):
+    """ScoutingCandidateSVAssociationProducer for the candidates <candSrcMod>:recoCands: per candidate, the
+    index of the "good" (dlenSig>3) secondary vertex it is a daughter of (svIdx, input of the PUPPI PU-tier
+    rescue), and the "svs" table of those SVs. The ValueMap has to be keyed to the very candidates PUPPI
+    runs on: ValueMaps are looked up by product id, so the index-aligned packedPFCandidates:recoCands (the
+    SV daughters) does not do. Flight distances from vertex 0 of <primaryVertices>. Built once per
+    candidate collection; returns its label."""
+    label = "scoutingPuppiCalibSVAssoc" + candSrcMod[len("packedPFCandidates"):]
+    if not hasattr(process, label):
+        svAssoc = cms.EDProducer("ScoutingCandidateSVAssociationProducer",
+            candidates = cms.InputTag(candSrcMod, "recoCands", pName),
+            secondaryVertices = cms.InputTag("inclusiveCandidateSecondaryVertices", "", pName),
+            primaryVertices = cms.InputTag(primaryVertices, "", pName),
+            dlenMin = cms.double(0.0),
+            dlenSigMin = cms.double(3.0),
         )
-        # PU-tier rescue (2026-08-25/27) -- same recipe as the per-variant
-        # block in customiseForScoutingPuppiCalibration, see that function's
-        # comments for the full rationale/key-alignment gotcha.
-        if params.get("usePUTierRescue"):
-            if candSrcMod == "packedPFCandidates":
-                svAssocMod = "scoutingPuppiCalibSVAssoc"
-            else:
-                svAssocMod = "scoutingPuppiCalibSVAssoc" + candSrcMod[len("packedPFCandidates"):]
-                if not hasattr(process, svAssocMod):
-                    setattr(process, svAssocMod, cms.EDProducer("ScoutingCandidateSVAssociationProducer",
-                        candidates = cms.InputTag(candSrcMod, "recoCands", pName),
-                        svDaughterCandidates = cms.InputTag("packedPFCandidates", "recoCands", pName),
-                        secondaryVertices = cms.InputTag("inclusiveCandidateSecondaryVertices", "", pName),
-                        primaryVertices = cms.InputTag("offlineSlimmedPrimaryVertices", "", pName),
-                        dlenMin = cms.double(0.0),
-                        dlenSigMin = cms.double(3.0),
-                    ))
-            puppiClone.usePUTierRescue = cms.bool(True)
-            puppiClone.puTierRescueMarginCap = cms.double(params.get("puTierRescueMarginCap", 5.0))
-            puppiClone.puTierRescueSvIdx = cms.InputTag(svAssocMod, "svIdx")
-            puppiClone.puTierRescueDzSigToPV = cms.InputTag(candSrcMod, "dzSigToPV", pName)
-            puppiClone.puTierRescueDzSigToVertex0 = cms.InputTag(candSrcMod, "dzSigToVertex0", pName)
-        _applyVariantParams(puppiClone, params)
-        setattr(process, puppiMod, puppiClone)
-
-    outputMod = "packedPFCandidatesCHSPuppiWeighted" if candSrcTarget == "packedPFCandidatesCHS" \
-        else "packedPFCandidatesPuppiWeighted"
-    setattr(process, outputMod, cms.EDProducer("ScoutingPuppiWeightedPackedCandidateProducer",
-        packedCandidates = cms.InputTag(candSrcTarget, "", pName),
-        packedCandidatesAssociation = cms.InputTag(candSrcTarget, "", pName),
-        recoCandidates = cms.InputTag(candSrcTarget, "recoCands", pName),
-        recoCandidatesOrigIdx = cms.InputTag(candSrcTarget, "origIdx", pName),
-        tracks = cms.InputTag("scoutingTracks"),
-        puppiWeightCandidates = cms.InputTag(candSrcMod, "recoCands", pName),
-        puppiWeightCandidatesOrigIdx = cms.InputTag(candSrcMod, "origIdx", pName),
-        puppiWeights = cms.InputTag(puppiMod),
-    ))
-
-    weightedTag = cms.InputTag(outputMod, "", pName)
-    if candSrcTarget == "packedPFCandidatesCHS":
-        if hasattr(process, "slimmedJetsCHS"):
-            process.slimmedJetsCHS.packedPFCandidates = weightedTag
-    else:
-        if hasattr(process, "slimmedJets"):
-            process.slimmedJets.packedPFCandidates = weightedTag
-        if hasattr(process, "slimmedJetsAK8"):
-            process.slimmedJetsAK8.packedPFCandidates = weightedTag
-        if hasattr(process, "slimmedSecondaryVertices"):
-            process.slimmedSecondaryVertices.packedPFCandidates = weightedTag
-        if hasattr(process, "slimmedCandidateSecondaryVertices"):
-            process.slimmedCandidateSecondaryVertices.packedPFCandidates = weightedTag
-
-    return process
-
-
-def _addCandidateSVAssociation(process, pName):
-    """Study-only diagnostic (added 2026-08-13, following up on this
-    session's low-pT b/tau-jet efficiency mitigation study): exposes, per
-    candidate, whether it is a daughter of a "good" (dlenSig>3) secondary
-    vertex reconstructed from the SAME candidate collection PUPPI runs over
-    -- see PhysicsTools/PatFromScouting/plugins/ScoutingCandidateSVAssociationProducer.cc's doc comment
-    for the full rationale (charged candidates in the CompatibilityDz/"PU"
-    tier get hard-zeroed by assign_id purely on dz-compatibility with the
-    leading vertex, with no awareness that a genuinely displaced b-hadron
-    decay product can legitimately fail that dz window while still
-    belonging to the hard-scatter jet -- this table lets that hypothesis be
-    tested directly against reconstructed secondary vertices instead of
-    only inferred indirectly from efficiency numbers).
-
-    Requires customiseScoutingNanoDerived to have already run (defines
-    process.inclusiveCandidateSecondaryVertices via
-    customiseForScoutingSecondaryCandidateVertices, and
-    process.offlineSlimmedPrimaryVertices) -- see customiseScoutingPuppi
-    CalibrationNano's call order.
-
-    Does NOT change any production PUPPI weight -- this only adds new
-    NanoAOD columns/tables for offline study. Wiring an SV-based rescue
-    into the actual PUPPI weight (e.g. via puppi_recompute.recompute_weight,
-    mirroring its rescue_pu_tier idealized-ceiling option) is a follow-up
-    step once this diagnostic's real-data distributions are inspected.
-    """
-    process.scoutingPuppiCalibSVAssoc = cms.EDProducer("ScoutingCandidateSVAssociationProducer",
-        candidates = cms.InputTag("packedPFCandidates", "recoCands", pName),
-        secondaryVertices = cms.InputTag("inclusiveCandidateSecondaryVertices", "", pName),
-        primaryVertices = cms.InputTag("offlineSlimmedPrimaryVertices", "", pName),
-        dlenMin = cms.double(0.0),
-        dlenSigMin = cms.double(3.0),
-    )
-    process.scoutingPuppiCalibSVAssocTask = cms.Task(process.scoutingPuppiCalibSVAssoc)
-    process.scoutingNanoSequence.associate(process.scoutingPuppiCalibSVAssocTask)
+        if candSrcMod != "packedPFCandidates":
+            svAssoc.svDaughterCandidates = cms.InputTag("packedPFCandidates", "recoCands", pName)
+        setattr(process, label, svAssoc)
+        setattr(process, label + "Task", cms.Task(svAssoc))
+        process.scoutingNanoSequence.associate(getattr(process, label + "Task"))
+    return label
 
 
 def _dzDiagnosticExtVars(candSrcMod, pName):
@@ -903,7 +696,7 @@ def _dzDiagnosticExtVars(candSrcMod, pName):
     for candSrcMod instances with useImprovedVertexAssociation=True; shared
     by all three candidate tables (_addCandidateTable/_addImprovedCandidate
     Table/_addTrackMatchedCandidateTable) for schema consistency, following
-    up on the SV-association diagnostic (_addCandidateSVAssociation) as a
+    up on the SV-association diagnostic (_svAssociation) as a
     second, independent way to test whether the CompatibilityDz ("PU") tier
     hard-zero is misclassifying genuinely displaced hard-scatter tracks:
     dzSigToPV/dzSigToVertex0 let you check whether a PU-tier classification

@@ -148,7 +148,7 @@ keepModuleLabels = [
     "scoutingPFJetRecluster2Table", "scoutingPFJetRecluster2MCTable",
     "scoutingPFJetReclusterCHS2Table", "scoutingPFJetReclusterCHS2MCTable",
     "scoutingPuppiCalibCandTable",
-    # Secondary-vertex study diagnostic (_addCandidateSVAssociation,
+    # Secondary-vertex study diagnostic (_svAssociation,
     # scoutingPuppiCalibration_cff.py): the ScoutingPuppiCalibSV table
     # (FlatTable instance "svs") is a SEPARATE product from this same
     # module's svIdx ValueMap, which is instead absorbed as an
