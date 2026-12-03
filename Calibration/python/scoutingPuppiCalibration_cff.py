@@ -1985,19 +1985,21 @@ def customiseScoutingPuppiCalibrationNano(process, pName="NANO", variants=None, 
     import PhysicsTools.PatFromScouting.scoutingToMiniAODDerivedCollections_cff as derived
 
     process = customiseScoutingNano(process)
+    # for the whole function: every derived customisation (also the ones
+    # called by _addAK8Jets) applies the vertex re-sorting when it is on
     productionSort = derived.SCOUTING_SORT_PRIMARY_VERTICES
     derived.SCOUTING_SORT_PRIMARY_VERTICES = sortPrimaryVertices
     try:
         process = derived.customiseScoutingNanoDerived(process, pName)
+        process = customiseForScoutingPuppiCalibration(process, pName, variants, referenceVariant)
+        process = _addAK8Jets(process, pName, variants, referenceVariant)
+        _addMETTables(process, pName)
+        _addMuonTable(process, pName)
+        _addGenVisTauTable(process, pName)
+        _addGenJetFlavourTable(process, pName)
+        if offlineProcessName:
+            process = derived.customiseScoutingNanoWithOfflineJets(process, offlineProcessName)
+            process = _addOfflinePuppiComparison(process, offlineProcessName)
     finally:
         derived.SCOUTING_SORT_PRIMARY_VERTICES = productionSort
-    process = customiseForScoutingPuppiCalibration(process, pName, variants, referenceVariant)
-    process = _addAK8Jets(process, pName, variants, referenceVariant)
-    _addMETTables(process, pName)
-    _addMuonTable(process, pName)
-    _addGenVisTauTable(process, pName)
-    _addGenJetFlavourTable(process, pName)
-    if offlineProcessName:
-        process = derived.customiseScoutingNanoWithOfflineJets(process, offlineProcessName)
-        process = _addOfflinePuppiComparison(process, offlineProcessName)
     return process
