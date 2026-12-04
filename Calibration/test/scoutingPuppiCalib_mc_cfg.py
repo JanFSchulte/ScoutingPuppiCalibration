@@ -142,8 +142,8 @@ process = customiseScoutingPuppiCalibrationNano(process, "NANO", variants=varian
 # NOTE: 'keep'/'drop' patterns match on the EDM *module label*
 # (nanoaodFlatTable_<moduleLabel>_<instance>_<process>), not the table's
 # name= branch-name parameter -- these module labels must match the
-# attribute names assigned in scoutingToMiniAODDerivedCollections_cff.py
-# and scoutingPuppiCalibration_cff.py exactly.
+# attribute names assigned in scoutingToMiniAODDerivedCollections_cff.py,
+# scoutingPuppi_cff.py and scoutingPuppiCalibration_cff.py exactly.
 keepModuleLabels = [
     "scoutingPFJetRecluster2Table", "scoutingPFJetRecluster2MCTable",
     "scoutingPFJetReclusterCHS2Table", "scoutingPFJetReclusterCHS2MCTable",

@@ -1,8 +1,9 @@
 # ScoutingPuppiCalibration
 
 Calibration and validation of PUPPI (and CHS/plain) jets built from Run-3 HLT scouting candidates, used for
-the scouting VVV analysis. Moved out of the `derivedScoutingv2` CMSSW branch, which provides the scouting
-MiniAOD-like collections, the PUPPI changes and the scouting NanoAOD this package builds on.
+the scouting VVV analysis. Builds on the CMSSW branch `scoutingPuppi` (scouting PUPPI: the PUPPI changes,
+PhysicsTools/PatFromScouting/python/scoutingPuppi_cff.py), which is stacked on `derivedScoutingv3` (the scouting
+MiniAOD-like collections and NanoAOD).
 
 ## Installation
 
@@ -13,7 +14,7 @@ cmsrel CMSSW_17_1_0_pre1
 cd CMSSW_17_1_0_pre1/src
 cmsenv
 git cms-init
-git cms-merge-topic JanFSchulte:derivedScoutingv2
+git cms-merge-topic JanFSchulte:scoutingPuppi
 git clone <this repository> ScoutingPuppiCalibration
 scram b -j 8
 ```

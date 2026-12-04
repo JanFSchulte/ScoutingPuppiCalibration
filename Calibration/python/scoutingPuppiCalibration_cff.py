@@ -1,13 +1,13 @@
 import FWCore.ParameterSet.Config as cms
 
 from ScoutingPuppiCalibration.Calibration.variants import DEFAULT_VARIANTS
-from PhysicsTools.PatFromScouting.scoutingToMiniAODDerivedCollections_cff import SCOUTING_PUPPI_L1_RHO_SCALE
+from PhysicsTools.PatFromScouting.scoutingPuppi_cff import SCOUTING_PUPPI_L1_RHO_SCALE
 
 
 def _scaledPuppiRho(process, scale=None):
     """Rho for L1FastJet of PUPPI jets: the scouting rho scaled by
     SCOUTING_PUPPI_L1_RHO_SCALE (see its comment in
-    scoutingToMiniAODDerivedCollections_cff.py). Normally already built by
+    PhysicsTools/PatFromScouting/python/scoutingPuppi_cff.py). Normally already built by
     the production customizeForScoutingAK4PuppiJets; built here otherwise.
     A variant whose PUPPI settings leave a different amount of pileup in the
     jets can set its own scale (variant parameter "puppiL1RhoScale"), which
